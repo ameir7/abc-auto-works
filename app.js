@@ -7,8 +7,7 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('open')) { setMenu(false); menu.focus(); } });
 
   // Regular hours, in shop time. Minutes from midnight.
-  const status = $('[data-status]');
-  if (status) {
+  for (const status of document.querySelectorAll('[data-status]')) {
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, x.value]));
     const m = +p.hour * 60 + +p.minute, close = p.weekday === 'Sun' ? 0 : p.weekday === 'Sat' ? 780 : 1020;
     if (close) status.textContent = m < 480 ? 'Opens today at 8:00 am' : m < close ? `Open today until ${close === 780 ? '1:00' : '5:00'} pm` : 'Closed for today. After-hours key drop at the front door.';
@@ -78,4 +77,30 @@
       catch { const r = document.createRange(); r.selectNodeContents($('pre', ready)); getSelection().removeAllRanges(); getSelection().addRange(r); e.target.textContent = 'Selected, press copy'; }
     };
   }
+
+  // Links such as services.html#brakes open the matching row.
+  const openHash = () => { let t; try { t = location.hash && $(location.hash); } catch {} if (t && t.tagName === 'DETAILS') { t.open = true; t.scrollIntoView(); } };
+  addEventListener('hashchange', openHash); openHash();
+
+  // Motion: staggered reveal, scroll-linked photos and review, buttons that lean toward the cursor.
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  document.documentElement.classList.add('js');
+  const groups = document.querySelectorAll('[role=tablist], .offers, .wall, .lines, .story li, .split > :last-child:not(form):has(> details), .pair, .page-hero .ph-text, .visit .txt');
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+  groups.forEach(g => { g.dataset.r = ''; [...g.children].forEach((c, i) => c.style.setProperty('--i', Math.min(i, 8))); io.observe(g); });
+
+  const words = [];
+  document.querySelectorAll('.fill p').forEach(p => { const w = p.textContent.split(' '); p.textContent = ''; w.forEach((x, i) => { const s = document.createElement('span'); s.textContent = x; p.append(s, i < w.length - 1 ? ' ' : ''); }); words.push([p, [...p.children]]); });
+  const drift = [...document.querySelectorAll('[data-par]')].map(e => [e, +e.dataset.par, e]).concat([...document.querySelectorAll('.ph-pic img')].map(e => [e, -.08, e.parentElement]));
+  let queued = false;
+  const move = () => { queued = false; const h = innerHeight;
+    for (const [e, k, box] of drift) { const r = box.getBoundingClientRect(), base = box === e ? r.top - (e._y || 0) : r.top; if (r.bottom < -200 || r.top > h + 200) continue; let y = (base + r.height / 2 - h / 2) * k; if (box !== e) y = Math.max(-r.height * .06, Math.min(r.height * .06, y)); if (innerWidth <= 860 && box === e) y = 0; e._y = y; e.style.transform = `translate3d(0,${y.toFixed(1)}px,0)`; }
+    for (const [p, ws] of words) { const r = p.getBoundingClientRect(), t = (h * .88 - r.top) / (h * .5); ws.forEach((w, i) => { w.style.opacity = Math.max(.22, Math.min(1, (t * (ws.length + 6) - i) / 6)); }); } };
+  const ask = () => { if (!queued) { queued = true; requestAnimationFrame(move); } };
+  addEventListener('scroll', ask, { passive: true }); addEventListener('resize', ask); move();
+
+  if (matchMedia('(hover:hover)').matches) document.querySelectorAll('.btn').forEach(b => {
+    b.addEventListener('pointermove', e => { const r = b.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; b.style.setProperty('--x', x + 'px'); b.style.setProperty('--y', y + 'px'); b.style.setProperty('--mx', ((x / r.width - .5) * 14).toFixed(1) + 'px'); b.style.setProperty('--my', ((y / r.height - .5) * 10).toFixed(1) + 'px'); });
+    b.addEventListener('pointerleave', () => { b.style.setProperty('--mx', '0px'); b.style.setProperty('--my', '0px'); });
+  });
 })();
