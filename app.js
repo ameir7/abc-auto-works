@@ -44,14 +44,8 @@
 
   // The written request passes to the thank-you page in this tab, then is cleared.
   const KEY = 'abc-request';
-  // Session storage stays on this site; the window name is only used where storage is blocked.
-  const save = v => { try { sessionStorage.setItem(KEY, v); } catch { window.name = KEY + v; } };
-  const load = () => {
-    let v = null;
-    try { v = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); } catch {}
-    if (window.name.startsWith(KEY)) { v = v || window.name.slice(KEY.length); window.name = ''; }
-    return v;
-  };
+  const save = v => { window.name = KEY + v; };
+  const load = () => { const v = window.name; if (!v.startsWith(KEY)) return null; window.name = ''; return v.slice(KEY.length); };
   const links = msg => { const q = encodeURIComponent(msg); return { sms: 'sms:+16178662826?&body=' + q, mail: 'mailto:info@abcautowork.com?subject=' + encodeURIComponent('Estimate request') + '&body=' + q }; };
 
   const form = $('#request');
@@ -69,9 +63,9 @@
       const d = new FormData(form), L = ['Estimate request for ABC Auto Works'];
       for (const [k, l] of [['name', 'Name'], ['phone', 'Phone'], ['vehicle', 'Vehicle'], ['service', 'Service'], ['when', 'Preferred time'], ['note', 'Details']]) { const v = d.get(k).trim(); if (v) L.push(`${l}: ${v}`); }
       const msg = L.join('\n'), how = e.submitter?.value === 'mail' ? 'mail' : 'sms';
-      save(msg); track('generate_lead', { method: how });
+      track('generate_lead', { method: how });
       const a = document.createElement('a'); a.href = links(msg)[how]; a.click();
-      setTimeout(() => { location.href = './thank-you.html'; }, 700);
+      setTimeout(() => { save(msg); location.href = './thank-you.html'; }, 700);
     });
   }
 
