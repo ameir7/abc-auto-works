@@ -78,26 +78,39 @@
     };
   }
 
-  // Links such as services.html#brakes open the matching row.
-  const openHash = () => { let t; try { t = location.hash && $(location.hash); } catch {} if (t && t.tagName === 'DETAILS') { t.open = true; t.scrollIntoView(); } };
-  addEventListener('hashchange', openHash); openHash();
-
   // Motion: staggered reveal, scroll-linked photos and review, buttons that lean toward the cursor.
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   document.documentElement.classList.add('js');
-  const groups = document.querySelectorAll('[role=tablist], .offers, .wall, .lines, .story li, .split > :last-child:not(form):has(> details), .pair, .page-hero .ph-text, .visit .txt');
+  const groups = document.querySelectorAll('[role=tablist], .three, .wall, .board, .cell, .know dl, .free dl, .bod-t, .before-h, .open-t, .visit-t, .cable-t, .band .wrap');
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
   groups.forEach(g => { g.dataset.r = ''; [...g.children].forEach((c, i) => c.style.setProperty('--i', Math.min(i, 8))); io.observe(g); });
 
   const words = [];
   document.querySelectorAll('.fill p').forEach(p => { const w = p.textContent.split(' '); p.textContent = ''; w.forEach((x, i) => { const s = document.createElement('span'); s.textContent = x; p.append(s, i < w.length - 1 ? ' ' : ''); }); words.push([p, [...p.children]]); });
-  const drift = [...document.querySelectorAll('[data-par]')].map(e => [e, +e.dataset.par, e]).concat([...document.querySelectorAll('.ph-pic img')].map(e => [e, -.08, e.parentElement]));
+  const drift = [...document.querySelectorAll('.qa-p .bg, .band .bg, .visit .bg, .fullp .bg, .bod .bg')].map(e => [e, e.parentElement]);
+  drift.forEach(([e]) => { e.style.height = '116%'; e.style.top = '-8%'; });
+
+  // About: scrolling down walks sideways through the shop. Phones keep a normal sideways swipe.
+  const walk = $('.walk'), strip = walk && $('.track', walk), bays = strip ? [...strip.children] : [];
+  let far = 0;
+  const wide = matchMedia('(min-width:861px) and (hover:hover)');
+  const measure = () => { if (!walk) return; walk.classList.toggle('pin', wide.matches); walk.style.height = ''; far = 0; if (!wide.matches) { bays.forEach(b => b.style.removeProperty('--x')); return; } far = bays.reduce((n, b) => n + b.offsetWidth, 0) - innerWidth; walk.style.height = strip.offsetHeight + far + 'px'; };
+  // Keyboard users move through the same walk with the arrow keys.
+  if (strip) strip.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d && far) { e.preventDefault(); scrollBy({ top: d * innerWidth * .6, behavior: 'smooth' }); } });
+
+  // Case study: each photo wipes over the one before it.
+  const wipe = $('.wipe'), shots = wipe ? [...wipe.querySelectorAll('li')] : [], price = $('.price');
+  if (wipe) wipe.classList.add('pin');
+  const barH = () => $('.top').offsetHeight, unit = x => Math.max(0, Math.min(1, x));
   let queued = false;
   const move = () => { queued = false; const h = innerHeight;
-    for (const [e, k, box] of drift) { const r = box.getBoundingClientRect(), base = box === e ? r.top - (e._y || 0) : r.top; if (r.bottom < -200 || r.top > h + 200) continue; let y = (base + r.height / 2 - h / 2) * k; if (box !== e) y = Math.max(-r.height * .06, Math.min(r.height * .06, y)); if (innerWidth <= 860 && box === e) y = 0; e._y = y; e.style.transform = `translate3d(0,${y.toFixed(1)}px,0)`; }
-    for (const [p, ws] of words) { const r = p.getBoundingClientRect(), t = (h * .88 - r.top) / (h * .5); ws.forEach((w, i) => { w.style.opacity = Math.max(.22, Math.min(1, (t * (ws.length + 6) - i) / 6)); }); } };
+    for (const [e, box] of drift) { const r = box.getBoundingClientRect(); if (r.bottom < 0 || r.top > h) continue; e.style.translate = `0 ${(Math.max(-1, Math.min(1, (r.top + r.height / 2 - h / 2) / h)) * r.height * -.07).toFixed(1)}px`; }
+    if (far) { const x = Math.max(0, Math.min(far, barH() - walk.getBoundingClientRect().top)); let at = -x; for (const b of bays) { const w = b.offsetWidth; b.style.setProperty('--x', -x + 'px'); b.style.setProperty('--px', ((at + w / 2 - innerWidth / 2) / innerWidth * -.06 * w).toFixed(1) + 'px'); at += w; } }
+    if (wipe) { const r = wipe.getBoundingClientRect(), t = unit((barH() - r.top) / (r.height - h + barH())) * (shots.length - 1 + .5); shots.forEach((s, i) => { if (i) s.style.setProperty('--w', unit((t - i + .72) / .6).toFixed(4)); }); }
+    if (price) price.style.setProperty('--s', unit((h * .8 - price.getBoundingClientRect().top) / (h * .4)).toFixed(3));
+    for (const [p, ws] of words) { const r = p.getBoundingClientRect(), t = (h * .88 - r.top) / (h * .5); ws.forEach((w, i) => { w.style.opacity = Math.max(.3, Math.min(1, (t * (ws.length + 6) - i) / 6)); }); } };
   const ask = () => { if (!queued) { queued = true; requestAnimationFrame(move); } };
-  addEventListener('scroll', ask, { passive: true }); addEventListener('resize', ask); move();
+  addEventListener('scroll', ask, { passive: true }); addEventListener('resize', () => { measure(); ask(); }); measure(); move();
 
   if (matchMedia('(hover:hover)').matches) document.querySelectorAll('.btn').forEach(b => {
     b.addEventListener('pointermove', e => { const r = b.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; b.style.setProperty('--x', x + 'px'); b.style.setProperty('--y', y + 'px'); b.style.setProperty('--mx', ((x / r.width - .5) * 14).toFixed(1) + 'px'); b.style.setProperty('--my', ((y / r.height - .5) * 10).toFixed(1) + 'px'); });
