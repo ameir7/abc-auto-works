@@ -44,8 +44,14 @@
 
   // The written request passes to the thank-you page in this tab, then is cleared.
   const KEY = 'abc-request';
-  const save = v => { window.name = KEY + v; };
-  const load = () => { const v = window.name; if (!v.startsWith(KEY)) return null; window.name = ''; return v.slice(KEY.length); };
+  // Session storage stays on this site; the window name is only used where storage is blocked.
+  const save = v => { try { sessionStorage.setItem(KEY, v); } catch { window.name = KEY + v; } };
+  const load = () => {
+    let v = null;
+    try { v = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); } catch {}
+    if (window.name.startsWith(KEY)) { v = v || window.name.slice(KEY.length); window.name = ''; }
+    return v;
+  };
   const links = msg => { const q = encodeURIComponent(msg); return { sms: 'sms:+16178662826?&body=' + q, mail: 'mailto:info@abcautowork.com?subject=' + encodeURIComponent('Estimate request') + '&body=' + q }; };
 
   const form = $('#request');
@@ -69,7 +75,7 @@
     });
   }
 
-  const ready = $('#ready'), msg = ready && load();
+  const ready = $('#ready'), kept = load(), msg = ready && kept; // any other page just clears it
   if (msg) {
     $('pre', ready).textContent = msg; $('#sms').href = links(msg).sms; $('#mail').href = links(msg).mail; ready.hidden = false;
     $('#copy').onclick = async e => {
