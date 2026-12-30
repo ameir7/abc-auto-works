@@ -43,10 +43,10 @@
   }
   document.addEventListener('click', e => { const h = e.target.closest('a')?.getAttribute('href') || ''; if (h.startsWith('tel:')) track('click_call'); else if (h.startsWith('sms:')) track('click_text'); else if (h.includes('google.com/maps')) track('click_directions'); });
 
-  // The written request stays in this tab only, so the thank-you page can show it.
+  // The written request passes to the thank-you page in this tab, then is cleared.
   const KEY = 'abc-request';
-  const save = v => { try { sessionStorage.setItem(KEY, v); } catch { window.name = KEY + v; } };
-  const load = () => { try { return sessionStorage.getItem(KEY); } catch { return window.name.startsWith(KEY) ? window.name.slice(KEY.length) : null; } };
+  const save = v => { window.name = KEY + v; };
+  const load = () => { const v = window.name; if (!v.startsWith(KEY)) return null; window.name = ''; return v.slice(KEY.length); };
   const links = msg => { const q = encodeURIComponent(msg); return { sms: 'sms:+16178662826?&body=' + q, mail: 'mailto:info@abcautowork.com?subject=' + encodeURIComponent('Estimate request') + '&body=' + q }; };
 
   const form = $('#request');
